@@ -10,7 +10,8 @@ def main():
     llm = ChatOllama(model="mistral")
     embeddings = OllamaEmbeddings(model="mistral")
     db = Chroma(persist_directory=CHROMA_PATH, embedding_function=embeddings)
-    retriever = db.as_retriever()
+
+    retriever = db.as_retriever(search_kwargs={"k": 10})
 
     qa_chain = RetrievalQA.from_chain_type(
         llm=llm,
@@ -22,13 +23,19 @@ def main():
     while True:
         try:
             query = input("\nYou: ")
-            result = qa_chain(query)
+            result = qa_chain.invoke(query)
+
             print("\nAnswer:\n", result["result"])
+
+            if result.get("source_documents"):
+                print("\nSources:")
+                for doc in result["source_documents"]:
+                    print("-", doc.metadata.get("source", "unknown"))
+
         except KeyboardInterrupt:
             print("\nGoodbye!")
             break
 
 if __name__ == "__main__":
     main()
-
 
