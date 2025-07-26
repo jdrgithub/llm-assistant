@@ -1,4 +1,4 @@
-# 🧠 Local AI Personal Assistant
+# Local AI Personal Assistant
 
 This project is a local-first AI personal assistant powered by a local LLM (via [Ollama](https://ollama.com)), vector search (via [ChromaDB](https://www.trychroma.com/)), and retrieval-augmented generation (RAG) using [LangChain](https://www.langchain.com/).
 
@@ -6,23 +6,27 @@ You can ask natural language questions about your notes, documents, or exported 
 
 ---
 
-## 📦 Project Structure
+## Project Structure
 
 ```
 llm-assistant/
 ├── .venv/               # Python virtual environment (not committed)
 ├── data/                # Vector store files (ChromaDB)
 ├── docs/                # Your personal text, pdf, or ChatGPT files
-├── src/
-│   ├── load_docs.py     # Indexes and chunks your documents
-│   └── chat.py          # CLI chat interface (asks questions over your vector DB)
+├── vector_docs/         # Improved document processing system
+│   ├── diagnose_progress.py      # Check current processing state
+│   ├── chatgpt_parser.py         # Parse ChatGPT conversations
+│   ├── improved_resumable_loader.py  # Main processing engine
+│   ├── recover_and_resume.py     # Recovery and resume tool
+│   └── README_IMPROVED_INGESTION.md  # Detailed usage guide
+├── job_tracker/         # Job application tracking system
 ├── requirements.txt     # Python dependencies
 └── README.md            # This file
 ```
 
 ---
 
-## ⚙️ Tech Stack Overview
+## Tech Stack Overview
 
 | Component     | Description |
 |---------------|-------------|
@@ -35,19 +39,29 @@ llm-assistant/
 
 ---
 
-## ✅ How It Works (End to End)
+## How It Works (End to End)
 
 1. **You add files to `docs/`**
-   - Supported formats: `.txt`, `.md`, `.pdf`, and `conversations.json` (ChatGPT export)
+   - Supported formats: `.txt`, `.md`, `.pdf`, and ChatGPT exports (both formats)
    - Files can have or lack extensions
 
-2. **You run** `python src/load_docs.py`
-   - Loads all files
-   - Splits long ones into manageable chunks
-   - Embeds them using Ollama (e.g., Mistral)
+2. **You run the improved ingestion system**
+   ```bash
+   # Check current state first
+   python vector_docs/diagnose_progress.py
+   
+   # Recover from any previous attempts
+   python vector_docs/recover_and_resume.py
+   
+   # Process all files with resumable loading
+   python vector_docs/improved_resumable_loader.py
+   ```
+   - Loads all files with detailed progress tracking
+   - Processes large files in batches to avoid memory issues
+   - Can resume from where it left off if interrupted
    - Saves vectors to `data/chroma/`
 
-3. **You run** `python src/chat.py`
+3. **You run** `python vector_docs/chat.py`
    - Loads the vector store
    - Accepts natural language questions
    - Finds relevant chunks
@@ -55,7 +69,7 @@ llm-assistant/
 
 ---
 
-## 🚀 Setup Instructions
+## Setup Instructions
 
 ```bash
 # Clone the repo
@@ -74,16 +88,36 @@ curl -fsSL https://ollama.com/install.sh | sh
 ollama pull mistral  # or llama3, gemma, etc.
 
 # Add your files to the docs/ folder
-# Then index them:
-python src/load_docs.py
+# Then index them with the improved system:
+python vector_docs/improved_resumable_loader.py
 
 # Now chat with your assistant:
-python src/chat.py
+python vector_docs/chat.py
 ```
 
 ---
 
-## 🧠 Example Questions to Try
+## Key Features
+
+### Resumable Processing
+- **Checkpoint tracking**: Knows which files have been processed
+- **Progress saving**: Can resume from where it left off if interrupted
+- **Error recovery**: Automatically retries failed files
+- **Detailed logging**: Complete audit trail of processing
+
+### Memory Efficient
+- **Batch processing**: Handles large ChatGPT exports in small batches
+- **Streaming**: Doesn't load entire files into memory at once
+- **Chunking**: Splits long conversations into manageable pieces
+
+### ChatGPT Support
+- **Multiple formats**: Supports both new and old ChatGPT export formats
+- **Conversation structure**: Preserves message order and metadata
+- **Individual messages**: Creates documents for each message and full conversations
+
+---
+
+## Example Questions to Try
 
 ```text
 What AWS services are mentioned in my notes?
@@ -95,15 +129,30 @@ What did I write about DNS failover in Route 53?
 
 ---
 
-## 💡 Notes
+## Troubleshooting
+
+### If processing was interrupted
+1. Run `python vector_docs/diagnose_progress.py` to see current state
+2. Run `python vector_docs/recover_and_resume.py` to resume processing
+3. The system will automatically skip already processed files
+
+### For large ChatGPT exports
+- The system processes conversations in batches of 50
+- Progress is saved after each file
+- Check the log file `data/embed.log` for detailed information
+
+---
+
+## Notes
 
 - All embeddings and responses are computed locally
 - No internet connection is required after installation
 - This is a simple RAG system — not a full memory agent (yet)
+- The improved system handles large files much better than the original
 
 ---
 
-## 📚 Future Ideas
+## Future Ideas
 
 - Add TODO tracking and persistent memory
 - Add support for audio (Whisper) or speech (TTS)
