@@ -160,9 +160,19 @@ class EnhancedResumableLoader:
             self.processed_files.add(filepath)
             self.save_checkpoint()
             
-            completion_msg = f"Successfully processed {filepath}: {len(docs)} docs -> {len(split_docs)} chunks (took {end_time - start_time:.2f}s)"
+            processing_time = end_time - start_time
+            file_size_mb = Path(filepath).stat().st_size / (1024 * 1024)
+            throughput = file_size_mb / processing_time if processing_time > 0 else 0
+            
+            completion_msg = f"Successfully processed {Path(filepath).name}: {len(docs)} docs -> {len(split_docs)} chunks (took {processing_time:.2f}s, {throughput:.1f} MB/s)"
             logger.info(completion_msg)
             status_logger.info(completion_msg)
+            
+            # Print detailed completion info
+            print(f"   📊 Created {len(split_docs):,} chunks from {len(docs)} documents")
+            print(f"   🗄️  Added to database in {processing_time:.1f}s")
+            print(f"   📈 Throughput: {throughput:.1f} MB/s")
+            
             return True
             
         except Exception as e:
@@ -198,15 +208,29 @@ class EnhancedResumableLoader:
         print(f"\nProcessing {len(files_to_process)} files...")
         
         for i, filepath in enumerate(files_to_process, 1):
-            print(f"Processing file {i}/{len(files_to_process)}: {Path(filepath).name}")
+            file_path = Path(filepath)
+            file_size = file_path.stat().st_size
+            file_size_mb = file_size / (1024 * 1024)
+            start_time = time.time()
+            
+            print(f"\n📁 Processing file {i}/{len(files_to_process)}: {file_path.name}")
+            print(f"   📏 Size: {file_size_mb:.1f} MB ({file_size:,} bytes)")
+            print(f"   🕐 Started: {datetime.now().strftime('%H:%M:%S')}")
+            
             logger.info(f"Processing file {i}/{len(files_to_process)}: {filepath}")
             
             if self.process_file(filepath):
+                end_time = time.time()
+                processing_time = end_time - start_time
                 successful += 1
-                print(f"✅ Successfully processed: {Path(filepath).name}")
+                print(f"   ✅ Successfully processed: {file_path.name}")
+                print(f"   ⏱️  Time: {processing_time:.1f}s ({file_size_mb/processing_time:.1f} MB/s)")
             else:
+                end_time = time.time()
+                processing_time = end_time - start_time
                 failed += 1
-                print(f"❌ Failed to process: {Path(filepath).name}")
+                print(f"   ❌ Failed to process: {file_path.name}")
+                print(f"   ⏱️  Time: {processing_time:.1f}s")
         
         print(f"\nProcessing complete: {successful} successful, {failed} failed")
         logger.info(f"Processing complete: {successful} successful, {failed} failed")
