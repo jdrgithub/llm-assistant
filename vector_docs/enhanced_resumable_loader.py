@@ -109,6 +109,32 @@ class EnhancedResumableLoader:
                         logger.info(f"Progress: {progress['percentage']:.1f}% "
                                   f"({progress['conversations_processed']}/{progress['total_conversations']}) "
                                   f"ETA: {timing['estimated_completion']}")
+            elif filepath.endswith(('.txt', '.md', '.text')) or '.' not in Path(filepath).name:
+                # Process text files (including files with no extension)
+                try:
+                    with open(filepath, 'r', encoding='utf-8') as f:
+                        content = f.read()
+                    
+                    if content.strip():
+                        # Create document from text content
+                        from langchain.schema import Document
+                        doc = Document(
+                            page_content=content,
+                            metadata={
+                                "source": filepath,
+                                "file_type": "text",
+                                "filename": Path(filepath).name
+                            }
+                        )
+                        docs.append(doc)
+                        logger.info(f"Loaded text file: {Path(filepath).name} ({len(content)} characters)")
+                    else:
+                        logger.warning(f"Empty text file: {filepath}")
+                        return False
+                        
+                except Exception as e:
+                    logger.error(f"Error reading text file {filepath}: {e}")
+                    return False
             else:
                 # Handle other file types (simplified)
                 logger.info(f"Unsupported file type: {filepath}")
