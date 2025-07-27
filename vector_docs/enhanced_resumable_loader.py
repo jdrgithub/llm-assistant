@@ -167,14 +167,20 @@ class EnhancedResumableLoader:
         successful = 0
         failed = 0
         
+        print(f"\nProcessing {len(files_to_process)} files...")
+        
         for i, filepath in enumerate(files_to_process, 1):
+            print(f"Processing file {i}/{len(files_to_process)}: {Path(filepath).name}")
             logger.info(f"Processing file {i}/{len(files_to_process)}: {filepath}")
             
             if self.process_file(filepath):
                 successful += 1
+                print(f"✅ Successfully processed: {Path(filepath).name}")
             else:
                 failed += 1
+                print(f"❌ Failed to process: {Path(filepath).name}")
         
+        print(f"\nProcessing complete: {successful} successful, {failed} failed")
         logger.info(f"Processing complete: {successful} successful, {failed} failed")
     
     def get_status_report(self) -> Dict:
