@@ -27,6 +27,13 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Configure status logging
+status_logger = logging.getLogger("status")
+status_handler = logging.FileHandler("./data/status.log")
+status_handler.setFormatter(logging.Formatter("%(asctime)s - %(message)s"))
+status_logger.addHandler(status_handler)
+status_logger.setLevel(logging.INFO)
+
 
 class EnhancedResumableLoader:
     """Enhanced resumable loader with detailed progress tracking for large files"""
@@ -79,10 +86,12 @@ class EnhancedResumableLoader:
         """Process a single file with enhanced progress tracking"""
         try:
             logger.info(f"Starting to process: {filepath}")
+            status_logger.info(f"Starting to process: {filepath}")
             
             # Get file statistics
             stats = self.get_file_stats(filepath)
             logger.info(f"File stats: {stats}")
+            status_logger.info(f"File stats: {stats}")
             
             # Load documents based on file type
             docs = []
@@ -124,8 +133,9 @@ class EnhancedResumableLoader:
             self.processed_files.add(filepath)
             self.save_checkpoint()
             
-            logger.info(f"Successfully processed {filepath}: {len(docs)} docs -> {len(split_docs)} chunks "
-                       f"(took {end_time - start_time:.2f}s)")
+            completion_msg = f"Successfully processed {filepath}: {len(docs)} docs -> {len(split_docs)} chunks (took {end_time - start_time:.2f}s)"
+            logger.info(completion_msg)
+            status_logger.info(completion_msg)
             return True
             
         except Exception as e:
@@ -146,10 +156,12 @@ class EnhancedResumableLoader:
                 all_files.append(str(file_path.resolve()))
         
         logger.info(f"Found {len(all_files)} files to process")
+        status_logger.info(f"Found {len(all_files)} files to process")
         
         # Filter out already processed files
         files_to_process = [f for f in all_files if f not in self.processed_files]
         logger.info(f"Need to process {len(files_to_process)} files")
+        status_logger.info(f"Need to process {len(files_to_process)} files")
         
         # Process files
         successful = 0

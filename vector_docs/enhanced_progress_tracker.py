@@ -145,6 +145,16 @@ class EnhancedProgressTracker:
         elapsed = progress.elapsed_time
         remaining = progress.estimated_remaining_time
         
+        # Log to status log file
+        status_logger = logging.getLogger("status")
+        status_logger.info(f"Progress: {progress.progress_percentage:.1f}% "
+                          f"({progress.processed_conversations}/{progress.total_conversations} conversations) "
+                          f"Batch: {progress.current_batch}/{progress.total_batches} "
+                          f"Elapsed: {elapsed} "
+                          f"Remaining: {remaining} "
+                          f"ETA: {datetime.now() + remaining}")
+        
+        # Also log to regular logger
         logger.info(f"Progress: {progress.progress_percentage:.1f}% "
                    f"({progress.processed_conversations}/{progress.total_conversations} conversations) "
                    f"Batch: {progress.current_batch}/{progress.total_batches} "
