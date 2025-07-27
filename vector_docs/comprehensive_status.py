@@ -123,13 +123,19 @@ class ComprehensiveStatusTracker:
                     data = json.load(f)
                 
                 rel_path = str(json_file.relative_to(self.docs_path))
+                json_file_str = str(json_file)
+                json_file_resolved = str(json_file.resolve())
+                
+                # Check if processed using both absolute and relative paths
+                is_processed = (json_file_str in self.processed_files or 
+                              json_file_resolved in self.processed_files)
                 
                 if isinstance(data, list):
                     # List of conversations
                     self.json_records[rel_path] = {
                         "type": "conversations",
                         "count": len(data),
-                        "processed": str(json_file) in self.processed_files
+                        "processed": is_processed
                     }
                 elif isinstance(data, dict):
                     if "conversations" in data:
@@ -137,14 +143,14 @@ class ComprehensiveStatusTracker:
                         self.json_records[rel_path] = {
                             "type": "conversations",
                             "count": len(data["conversations"]),
-                            "processed": str(json_file) in self.processed_files
+                            "processed": is_processed
                         }
                     else:
                         # Single record
                         self.json_records[rel_path] = {
                             "type": "single_record",
                             "count": 1,
-                            "processed": str(json_file) in self.processed_files
+                            "processed": is_processed
                         }
             except Exception as e:
                 logger.error(f"Error analyzing JSON file {json_file}: {e}")
