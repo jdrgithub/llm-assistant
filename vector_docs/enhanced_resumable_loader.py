@@ -1,0 +1,225 @@
+import json
+import logging
+import time
+from pathlib import Path
+from typing import Dict, Set, List, Optional
+from datetime import datetime
+
+from langchain_chroma import Chroma
+from langchain_ollama import OllamaEmbeddings
+from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain.schema import Document
+
+from chatgpt_parser import get_conversation_stats
+from enhanced_progress_tracker import EnhancedProgressTracker, enhanced_load_chatgpt_file
+
+# Configuration
+DOCS_PATH = "./docs"
+CHROMA_PATH = "./data/chroma"
+CHECKPOINT_FILE = "./data/processed_files.json"
+LOG_FILE = "./data/embed.log"
+
+# Configure logging
+logging.basicConfig(
+    filename=LOG_FILE,
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s"
+)
+logger = logging.getLogger(__name__)
+
+
+class EnhancedResumableLoader:
+    """Enhanced resumable loader with detailed progress tracking for large files"""
+    
+    def __init__(self):
+        """Initialize the loader with checkpoint and progress tracking"""
+        self.processed_files: Set[str] = set()
+        self.progress_tracker = EnhancedProgressTracker()
+        self.embeddings = OllamaEmbeddings(model="mistral")
+        self.db = Chroma(persist_directory=CHROMA_PATH, 
+                         embedding_function=self.embeddings)
+        self.splitter = RecursiveCharacterTextSplitter(chunk_size=500, 
+                                                      chunk_overlap=100)
+        
+        # Ensure data directory exists
+        Path("./data").mkdir(exist_ok=True)
+        
+        self.load_checkpoint()
+    
+    def load_checkpoint(self):
+        """Load the list of processed files"""
+        if Path(CHECKPOINT_FILE).exists():
+            with open(CHECKPOINT_FILE, 'r') as f:
+                self.processed_files = set(json.load(f))
+            logger.info(f"Loaded checkpoint with {len(self.processed_files)} processed files")
+    
+    def save_checkpoint(self):
+        """Save the list of processed files"""
+        with open(CHECKPOINT_FILE, 'w') as f:
+            json.dump(sorted(self.processed_files), f, indent=2)
+        logger.info(f"Saved checkpoint with {len(self.processed_files)} processed files")
+    
+    def get_file_stats(self, filepath: str) -> Dict:
+        """Get statistics for a file before processing"""
+        try:
+            if filepath.endswith('.json'):
+                return get_conversation_stats(filepath)
+            else:
+                # For other file types, just get basic info
+                path = Path(filepath)
+                return {
+                    "file_size": path.stat().st_size,
+                    "file_type": path.suffix,
+                    "last_modified": datetime.fromtimestamp(path.stat().st_mtime).isoformat()
+                }
+        except Exception as e:
+            return {"error": str(e)}
+    
+    def process_file(self, filepath: str) -> bool:
+        """Process a single file with enhanced progress tracking"""
+        try:
+            logger.info(f"Starting to process: {filepath}")
+            
+            # Get file statistics
+            stats = self.get_file_stats(filepath)
+            logger.info(f"File stats: {stats}")
+            
+            # Load documents based on file type
+            docs = []
+            if filepath.endswith('.json'):
+                # Process ChatGPT conversations with enhanced progress tracking
+                for batch_docs in enhanced_load_chatgpt_file(filepath, batch_size=50, 
+                                                           progress_tracker=self.progress_tracker):
+                    docs.extend(batch_docs)
+                    
+                    # Show current progress
+                    status = self.progress_tracker.get_status_report()
+                    if status.get("status") == "processing":
+                        progress = status["progress"]
+                        timing = status["timing"]
+                        logger.info(f"Progress: {progress['percentage']:.1f}% "
+                                  f"({progress['conversations_processed']}/{progress['total_conversations']}) "
+                                  f"ETA: {timing['estimated_completion']}")
+            else:
+                # Handle other file types (simplified)
+                logger.info(f"Unsupported file type: {filepath}")
+                return False
+            
+            if not docs:
+                logger.warning(f"No documents extracted from {filepath}")
+                return False
+            
+            # Split documents
+            logger.info(f"Splitting {len(docs)} documents into chunks")
+            split_docs = self.splitter.split_documents(docs)
+            logger.info(f"Created {len(split_docs)} chunks")
+            
+            # Add to vector database
+            logger.info(f"Adding {len(split_docs)} chunks to vector database")
+            start_time = time.time()
+            self.db.add_documents(split_docs)
+            end_time = time.time()
+            
+            # Mark as processed
+            self.processed_files.add(filepath)
+            self.save_checkpoint()
+            
+            logger.info(f"Successfully processed {filepath}: {len(docs)} docs -> {len(split_docs)} chunks "
+                       f"(took {end_time - start_time:.2f}s)")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error processing {filepath}: {e}")
+            return False
+    
+    def process_all_files(self):
+        """Process all files in the docs directory"""
+        docs_path = Path(DOCS_PATH)
+        if not docs_path.exists():
+            logger.error(f"Docs directory not found: {docs_path}")
+            return
+        
+        # Find all files to process
+        all_files = []
+        for file_path in docs_path.rglob("*"):
+            if file_path.is_file():
+                all_files.append(str(file_path.resolve()))
+        
+        logger.info(f"Found {len(all_files)} files to process")
+        
+        # Filter out already processed files
+        files_to_process = [f for f in all_files if f not in self.processed_files]
+        logger.info(f"Need to process {len(files_to_process)} files")
+        
+        # Process files
+        successful = 0
+        failed = 0
+        
+        for i, filepath in enumerate(files_to_process, 1):
+            logger.info(f"Processing file {i}/{len(files_to_process)}: {filepath}")
+            
+            if self.process_file(filepath):
+                successful += 1
+            else:
+                failed += 1
+        
+        logger.info(f"Processing complete: {successful} successful, {failed} failed")
+    
+    def get_status_report(self) -> Dict:
+        """Get detailed status report including current file progress"""
+        # Get basic file status
+        docs_path = Path(DOCS_PATH)
+        all_files = []
+        if docs_path.exists():
+            for file_path in docs_path.rglob("*"):
+                if file_path.is_file():
+                    all_files.append(str(file_path.resolve()))
+        
+        files_to_process = [f for f in all_files if f not in self.processed_files]
+        
+        # Get current progress status
+        current_progress = self.progress_tracker.get_status_report()
+        
+        return {
+            "overall": {
+                "total_files": len(all_files),
+                "processed_files": len(self.processed_files),
+                "remaining_files": len(files_to_process),
+                "progress_percentage": (len(self.processed_files) / len(all_files) * 100) if all_files else 0
+            },
+            "current_file_progress": current_progress,
+            "files_to_process": files_to_process[:10]  # First 10 files
+        }
+
+
+def main():
+    """Main entry point"""
+    loader = EnhancedResumableLoader()
+    
+    # Show initial status
+    status = loader.get_status_report()
+    print("Enhanced Resumable Loader")
+    print("=" * 50)
+    print(f"Total files: {status['overall']['total_files']}")
+    print(f"Processed: {status['overall']['processed_files']}")
+    print(f"Remaining: {status['overall']['remaining_files']}")
+    print(f"Progress: {status['overall']['progress_percentage']:.1f}%")
+    
+    # Show current file progress if any
+    current_progress = status['current_file_progress']
+    if current_progress.get("status") == "processing":
+        print(f"\nCurrently processing: {current_progress['file']}")
+        progress = current_progress['progress']
+        timing = current_progress['timing']
+        print(f"File progress: {progress['percentage']:.1f}% "
+              f"({progress['conversations_processed']}/{progress['total_conversations']})")
+        print(f"Elapsed: {timing['elapsed_time']}")
+        print(f"ETA: {timing['estimated_completion']}")
+    
+    # Start processing
+    print("\nStarting processing...")
+    loader.process_all_files()
+
+
+if __name__ == "__main__":
+    main() 

@@ -13,12 +13,12 @@ llm-assistant/
 ├── .venv/               # Python virtual environment (not committed)
 ├── data/                # Vector store files (ChromaDB)
 ├── docs/                # Your personal text, pdf, or ChatGPT files
-├── vector_docs/         # Improved document processing system
-│   ├── diagnose_progress.py      # Check current processing state
-│   ├── chatgpt_parser.py         # Parse ChatGPT conversations
-│   ├── improved_resumable_loader.py  # Main processing engine
-│   ├── recover_and_resume.py     # Recovery and resume tool
-│   └── README_IMPROVED_INGESTION.md  # Detailed usage guide
+├── vector_docs/         # Core document processing system
+│   ├── chatgpt_parser.py              # Parse ChatGPT conversations
+│   ├── enhanced_progress_tracker.py    # Progress tracking for large files
+│   ├── enhanced_resumable_loader.py    # Main processing engine
+│   ├── check_current_progress.py       # Status checking utility
+│   └── chat.py                         # Query interface
 ├── job_tracker/         # Job application tracking system
 ├── requirements.txt     # Python dependencies
 └── README.md            # This file
@@ -26,16 +26,15 @@ llm-assistant/
 
 ---
 
-## Tech Stack Overview
+## Core Modules
 
-| Component     | Description |
-|---------------|-------------|
-| **Ollama**    | Runs a quantized local LLM (like `mistral`) on your CPU or GPU. No cloud needed. |
-| **LangChain** | Connects your local LLM, document retriever, and embeddings into a chat-like interface |
-| **ChromaDB**  | A lightweight, local vector database that stores chunked embeddings of your documents |
-| **RecursiveCharacterTextSplitter** | Breaks long files into 500-token overlapping chunks to improve retrieval accuracy |
-| **ChatOllama**| LangChain wrapper that lets you use Ollama models in your app |
-| **OllamaEmbeddings** | Embeds your documents and queries for vector search using the same model you use for answering |
+| Module | Purpose |
+|--------|---------|
+| **`chatgpt_parser.py`** | Parse ChatGPT export files into structured documents |
+| **`enhanced_progress_tracker.py`** | Track detailed progress for large file processing |
+| **`enhanced_resumable_loader.py`** | Main document processing engine with resumable loading |
+| **`check_current_progress.py`** | Check current processing status and ETA |
+| **`chat.py`** | Query your processed documents |
 
 ---
 
@@ -45,20 +44,18 @@ llm-assistant/
    - Supported formats: `.txt`, `.md`, `.pdf`, and ChatGPT exports (both formats)
    - Files can have or lack extensions
 
-2. **You run the improved ingestion system**
+2. **You run the enhanced ingestion system**
    ```bash
    # Check current state first
-   python vector_docs/diagnose_progress.py
+   python vector_docs/check_current_progress.py
    
-   # Recover from any previous attempts
-   python vector_docs/recover_and_resume.py
-   
-   # Process all files with resumable loading
-   python vector_docs/improved_resumable_loader.py
+   # Process all files with enhanced progress tracking
+   python vector_docs/enhanced_resumable_loader.py
    ```
    - Loads all files with detailed progress tracking
    - Processes large files in batches to avoid memory issues
    - Can resume from where it left off if interrupted
+   - Shows real-time progress and ETA for large files
    - Saves vectors to `data/chroma/`
 
 3. **You run** `python vector_docs/chat.py`
@@ -88,8 +85,8 @@ curl -fsSL https://ollama.com/install.sh | sh
 ollama pull mistral  # or llama3, gemma, etc.
 
 # Add your files to the docs/ folder
-# Then index them with the improved system:
-python vector_docs/improved_resumable_loader.py
+# Then index them with the enhanced system:
+python vector_docs/enhanced_resumable_loader.py
 
 # Now chat with your assistant:
 python vector_docs/chat.py
@@ -99,10 +96,10 @@ python vector_docs/chat.py
 
 ## Key Features
 
-### Resumable Processing
-- **Checkpoint tracking**: Knows which files have been processed
-- **Progress saving**: Can resume from where it left off if interrupted
-- **Error recovery**: Automatically retries failed files
+### Enhanced Progress Tracking
+- **Real-time progress**: Shows exact conversation count and percentage
+- **ETA estimation**: Calculates time remaining based on current speed
+- **Performance metrics**: Shows conversations per second
 - **Detailed logging**: Complete audit trail of processing
 
 ### Memory Efficient
@@ -132,14 +129,15 @@ What did I write about DNS failover in Route 53?
 ## Troubleshooting
 
 ### If processing was interrupted
-1. Run `python vector_docs/diagnose_progress.py` to see current state
-2. Run `python vector_docs/recover_and_resume.py` to resume processing
+1. Run `python vector_docs/check_current_progress.py` to see current state
+2. Run `python vector_docs/enhanced_resumable_loader.py` to resume processing
 3. The system will automatically skip already processed files
 
 ### For large ChatGPT exports
 - The system processes conversations in batches of 50
-- Progress is saved after each file
+- Progress is saved after each batch
 - Check the log file `data/embed.log` for detailed information
+- Use `check_current_progress.py` for real-time status
 
 ---
 
@@ -148,7 +146,7 @@ What did I write about DNS failover in Route 53?
 - All embeddings and responses are computed locally
 - No internet connection is required after installation
 - This is a simple RAG system — not a full memory agent (yet)
-- The improved system handles large files much better than the original
+- The enhanced system handles large files much better than the original
 
 ---
 
