@@ -17,12 +17,15 @@ from collections import defaultdict, Counter
 from langchain_chroma import Chroma
 from langchain_ollama import OllamaEmbeddings
 
-# Configuration
-DOCS_PATH = "./docs"
-CHROMA_PATH = "./data/chroma"
-OLD_CHECKPOINT_FILE = "./data/processed_files.json"
-ENHANCED_PROGRESS_FILE = "./data/enhanced_progress.json"
-STATUS_LOG_FILE = "./data/status.log"
+# Configuration - use absolute paths relative to script location
+SCRIPT_DIR = Path(__file__).parent
+PROJECT_ROOT = SCRIPT_DIR.parent
+
+DOCS_PATH = PROJECT_ROOT / "docs"
+CHROMA_PATH = PROJECT_ROOT / "data" / "chroma"
+OLD_CHECKPOINT_FILE = PROJECT_ROOT / "data" / "processed_files.json"
+ENHANCED_PROGRESS_FILE = PROJECT_ROOT / "data" / "enhanced_progress.json"
+STATUS_LOG_FILE = PROJECT_ROOT / "data" / "status.log"
 
 # Configure logging
 logging.basicConfig(
@@ -216,7 +219,7 @@ class ComprehensiveStatusTracker:
                     "avg_chunks_per_source": len(documents) / max(1, len(unique_sources))
                 }
                 
-                logger.info(f"Analyzed ChromaDB: {len(documents)} chunks from {len(set(metadatas))} sources")
+                logger.info(f"Analyzed ChromaDB: {len(documents)} chunks from {len(unique_sources)} sources")
             
         except Exception as e:
             logger.error(f"Error analyzing ChromaDB: {e}")
