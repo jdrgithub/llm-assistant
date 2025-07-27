@@ -59,6 +59,9 @@ class ComprehensiveStatusTracker:
         self.analyze_directories()
         self.analyze_json_files()
         self.analyze_chromadb()
+        
+        # Auto-fix checkpoint if needed
+        self.auto_fix_checkpoint()
     
     def load_old_checkpoint(self):
         """Load the old checkpoint system data"""
@@ -263,6 +266,85 @@ class ComprehensiveStatusTracker:
             except Exception:
                 pass
         return None
+    
+    def auto_fix_checkpoint(self):
+        """Automatically fix checkpoint if database contains data for unprocessed files"""
+        if not self.chroma_analysis:
+            return
+        
+        # Get all files in docs directory
+        docs_files = set()
+        if self.docs_path.exists():
+            for file_path in self.docs_path.rglob("*"):
+                if file_path.is_file():
+                    docs_files.add(str(file_path.resolve()))
+        
+        # Check for files that exist in docs but not in checkpoint
+        missing_from_checkpoint = docs_files - self.processed_files
+        
+        if missing_from_checkpoint:
+            logger.info(f"Found {len(missing_from_checkpoint)} files missing from checkpoint")
+            
+            # Check if any of these files have data in the database
+            files_with_data = []
+            for file_path in missing_from_checkpoint:
+                if self.file_has_database_data(file_path):
+                    files_with_data.append(file_path)
+            
+            if files_with_data:
+                logger.info(f"Found {len(files_with_data)} files with database data but missing from checkpoint")
+                self.add_files_to_checkpoint(files_with_data)
+    
+    def file_has_database_data(self, file_path: str) -> bool:
+        """Check if a file has data in the database"""
+        if not self.chroma_analysis:
+            return False
+        
+        # Look for the file path in the database sources
+        file_path_str = str(Path(file_path))
+        for source in self.chroma_analysis.get("source_counts", {}).keys():
+            if file_path_str in source or Path(file_path).name in source:
+                return True
+        
+        return False
+    
+    def add_files_to_checkpoint(self, file_paths: List[str]):
+        """Add files to the checkpoint"""
+        try:
+            # Load current checkpoint
+            if self.old_checkpoint_file.exists():
+                with open(self.old_checkpoint_file, 'r') as f:
+                    checkpoint_data = json.load(f)
+                    if isinstance(checkpoint_data, list):
+                        processed_files = checkpoint_data
+                    else:
+                        processed_files = []
+            else:
+                processed_files = []
+            
+            # Add missing files
+            added_count = 0
+            for file_path in file_paths:
+                if file_path not in processed_files:
+                    processed_files.append(file_path)
+                    added_count += 1
+                    logger.info(f"Auto-added to checkpoint: {file_path}")
+            
+            # Save updated checkpoint
+            if added_count > 0:
+                with open(self.old_checkpoint_file, 'w') as f:
+                    json.dump(processed_files, f, indent=2)
+                logger.info(f"Auto-updated checkpoint with {added_count} missing files")
+                
+                # Update our local processed_files set
+                self.processed_files = set(processed_files)
+                
+                # Re-analyze directories with updated data
+                self.analyze_directories()
+                self.analyze_json_files()
+                
+        except Exception as e:
+            logger.error(f"Error auto-fixing checkpoint: {e}")
     
     def display_status(self):
         """Display comprehensive status information"""

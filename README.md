@@ -107,6 +107,7 @@ python vector_docs/chat.py
 - **ChromaDB content analysis**: Shows actual database content by source and chunk size
 - **Timeline tracking**: Start time, runtime, and periodic status updates
 - **Combined progress systems**: Reads both old and new progress data
+- **Automatic checkpoint fixing**: Detects and fixes missing checkpoint entries when database contains processed data
 - **Detailed status logs**: Complete activity history in `data/status.log`
 
 ### Memory Efficient
@@ -136,10 +137,9 @@ What did I write about DNS failover in Route 53?
 ## Troubleshooting
 
 ### If processing was interrupted
-1. Run `python vector_docs/comprehensive_status.py` to see detailed current state
-2. If files were processed but not recorded in checkpoint, run `python vector_docs/fix_checkpoint.py`
-3. Run `python vector_docs/enhanced_resumable_loader.py` to resume processing
-4. The system will automatically skip already processed files
+1. Run `python vector_docs/comprehensive_status.py` to see detailed current state (automatically fixes checkpoint issues)
+2. Run `python vector_docs/enhanced_resumable_loader.py` to resume processing
+3. The system will automatically skip already processed files
 
 ### For large ChatGPT exports
 - The system processes conversations in batches of 50
