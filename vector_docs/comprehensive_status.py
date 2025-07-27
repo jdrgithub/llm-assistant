@@ -62,10 +62,19 @@ class ComprehensiveStatusTracker:
         if self.old_checkpoint_file.exists():
             try:
                 with open(self.old_checkpoint_file, 'r') as f:
-                    self.processed_files = set(json.load(f))
+                    checkpoint_data = json.load(f)
+                    if isinstance(checkpoint_data, list):
+                        self.processed_files = set(checkpoint_data)
+                    else:
+                        # Handle different checkpoint formats
+                        self.processed_files = set()
                 logger.info(f"Loaded old checkpoint with {len(self.processed_files)} processed files")
             except Exception as e:
                 logger.error(f"Error loading old checkpoint: {e}")
+                self.processed_files = set()
+        else:
+            logger.info("No old checkpoint file found")
+            self.processed_files = set()
     
     def load_enhanced_progress(self):
         """Load the enhanced progress system data"""
@@ -91,8 +100,11 @@ class ComprehensiveStatusTracker:
                 # Update directory stats
                 self.directory_stats[str(directory)]["files"] += 1
                 
-                # Check if processed
-                if str(file_path) in self.processed_files:
+                # Check if processed - try both absolute and relative paths
+                file_path_str = str(file_path)
+                file_path_resolved = str(file_path.resolve())
+                
+                if file_path_str in self.processed_files or file_path_resolved in self.processed_files:
                     self.directory_stats[str(directory)]["processed"] += 1
                 else:
                     self.directory_stats[str(directory)]["pending"] += 1
@@ -183,6 +195,15 @@ class ComprehensiveStatusTracker:
                 medium_chunks = sum(1 for size in chunk_sizes if 500 <= size < 1000)
                 large_chunks = sum(1 for size in chunk_sizes if size >= 1000)
                 
+                # Count unique sources properly
+                unique_sources = set()
+                for metadata in metadatas:
+                    if isinstance(metadata, dict):
+                        source = metadata.get("source", "unknown")
+                        unique_sources.add(source)
+                    else:
+                        unique_sources.add("unknown")
+                
                 self.chroma_analysis = {
                     "total_chunks": len(documents),
                     "source_counts": dict(source_counts),
@@ -191,8 +212,8 @@ class ComprehensiveStatusTracker:
                         "medium": medium_chunks,
                         "large": large_chunks
                     },
-                    "unique_sources": len(set(metadatas)),
-                    "avg_chunks_per_source": len(documents) / max(1, len(set(metadatas)))
+                    "unique_sources": len(unique_sources),
+                    "avg_chunks_per_source": len(documents) / max(1, len(unique_sources))
                 }
                 
                 logger.info(f"Analyzed ChromaDB: {len(documents)} chunks from {len(set(metadatas))} sources")
