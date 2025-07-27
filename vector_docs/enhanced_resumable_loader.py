@@ -109,10 +109,10 @@ class EnhancedResumableLoader:
                         logger.info(f"Progress: {progress['percentage']:.1f}% "
                                   f"({progress['conversations_processed']}/{progress['total_conversations']}) "
                                   f"ETA: {timing['estimated_completion']}")
-            elif filepath.endswith(('.txt', '.md', '.text')) or '.' not in Path(filepath).name:
+            elif filepath.endswith(('.txt', '.md', '.text', '.html')) or '.' not in Path(filepath).name:
                 # Process text files (including files with no extension)
                 try:
-                    with open(filepath, 'r', encoding='utf-8') as f:
+                    with open(filepath, 'r', encoding='utf-8', errors='ignore') as f:
                         content = f.read()
                     
                     if content.strip():
@@ -134,6 +134,7 @@ class EnhancedResumableLoader:
                         
                 except Exception as e:
                     logger.error(f"Error reading text file {filepath}: {e}")
+                    print(f"❌ File read error: {e}")
                     return False
             else:
                 # Handle other file types (simplified)
@@ -166,6 +167,7 @@ class EnhancedResumableLoader:
             
         except Exception as e:
             logger.error(f"Error processing {filepath}: {e}")
+            print(f"❌ Error details: {e}")
             return False
     
     def process_all_files(self):
