@@ -18,6 +18,7 @@ llm-assistant/
 │   ├── enhanced_progress_tracker.py    # Progress tracking for large files
 │   ├── enhanced_resumable_loader.py    # Main processing engine
 │   ├── comprehensive_status.py         # Comprehensive status tracking
+│   ├── fix_checkpoint.py              # Fix missing files in checkpoint
 │   ├── check_current_progress.py       # Status checking utility
 │   └── chat.py                         # Query interface
 ├── job_tracker/         # Job application tracking system
@@ -35,6 +36,7 @@ llm-assistant/
 | **`enhanced_progress_tracker.py`** | Track detailed progress for large file processing |
 | **`enhanced_resumable_loader.py`** | Main document processing engine with resumable loading |
 | **`comprehensive_status.py`** | Comprehensive status tracking and ChromaDB analysis |
+| **`fix_checkpoint.py`** | Fix missing files in checkpoint when processing was interrupted |
 | **`check_current_progress.py`** | Check current processing status and ETA |
 | **`chat.py`** | Query your processed documents |
 
@@ -135,8 +137,9 @@ What did I write about DNS failover in Route 53?
 
 ### If processing was interrupted
 1. Run `python vector_docs/comprehensive_status.py` to see detailed current state
-2. Run `python vector_docs/enhanced_resumable_loader.py` to resume processing
-3. The system will automatically skip already processed files
+2. If files were processed but not recorded in checkpoint, run `python vector_docs/fix_checkpoint.py`
+3. Run `python vector_docs/enhanced_resumable_loader.py` to resume processing
+4. The system will automatically skip already processed files
 
 ### For large ChatGPT exports
 - The system processes conversations in batches of 50
