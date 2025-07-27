@@ -82,6 +82,47 @@ class EnhancedResumableLoader:
         except Exception as e:
             return {"error": str(e)}
     
+    def _is_text_file(self, filepath: str) -> bool:
+        """Determine if a file should be treated as a text file"""
+        file_name = Path(filepath).name.lower()
+        
+        # Standard text file extensions
+        text_extensions = {'.txt', '.md', '.text', '.html', '.htm', '.css', '.js', '.json', '.xml', '.csv', '.log', '.ini', '.cfg', '.conf', '.bash', '.sh', '.py', '.java', '.c', '.cpp', '.h', '.hpp', '.cs', '.php', '.rb', '.pl', '.sql', '.yaml', '.yml', '.toml', '.rst', '.adoc', '.tex', '.rtf'}
+        
+        # Check if file has a standard text extension
+        for ext in text_extensions:
+            if file_name.endswith(ext):
+                return True
+        
+        # Check if file has no extension (treat as text)
+        if '.' not in file_name:
+            return True
+        
+        # Check for files with timestamp extensions (like .txt@2024-06-13_100043)
+        # These are typically text files with backup timestamps
+        if '@' in file_name and any(file_name.endswith(f'.{ext}@') for ext in ['txt', 'md', 'text', 'html', 'htm']):
+            return True
+        
+        # Check for files that start with common text file patterns
+        text_patterns = ['readme', 'license', 'changelog', 'todo', 'notes', 'lyrics', 'song', 'coding', 'tech', 'python', 'resume', 'appt', 'gerd', 'keto', 'fraud', 'troubleshoot', 'lessons', 'quotes', 'setlists', 'movies', 't-shirts']
+        for pattern in text_patterns:
+            if pattern in file_name:
+                return True
+        
+        # If we can't determine, try to read the first few bytes to check if it's text
+        try:
+            with open(filepath, 'rb') as f:
+                sample = f.read(1024)
+                # Check if the sample contains mostly printable ASCII/UTF-8 characters
+                try:
+                    sample.decode('utf-8')
+                    # If it decodes successfully, it's likely text
+                    return True
+                except UnicodeDecodeError:
+                    return False
+        except:
+            return False
+    
     def process_file(self, filepath: str) -> bool:
         """Process a single file with enhanced progress tracking"""
         try:
@@ -109,8 +150,8 @@ class EnhancedResumableLoader:
                         logger.info(f"Progress: {progress['percentage']:.1f}% "
                                   f"({progress['conversations_processed']}/{progress['total_conversations']}) "
                                   f"ETA: {timing['estimated_completion']}")
-            elif filepath.endswith(('.txt', '.md', '.text', '.html')) or '.' not in Path(filepath).name:
-                # Process text files (including files with no extension)
+            elif self._is_text_file(filepath):
+                # Process text files (including files with unusual extensions)
                 try:
                     with open(filepath, 'r', encoding='utf-8', errors='ignore') as f:
                         content = f.read()
